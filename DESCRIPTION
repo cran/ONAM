@@ -2,7 +2,7 @@ Type: Package
 Package: ONAM
 Title: Fitting Interpretable Neural Additive Models Using
         Orthogonalization
-Version: 1.0.0
+Version: 1.0.1
 Authors@R: 
     person("David", "Köhler", , "koehler@imbie.uni-bonn.de", role = c("aut", "cre"),
            comment = c(ORCID = "0009-0006-0027-4046"))
@@ -22,9 +22,9 @@ Encoding: UTF-8
 RoxygenNote: 7.3.3
 Config/testthat/edition: 3
 NeedsCompilation: no
-Packaged: 2025-11-06 09:07:04 UTC; koehler
+Packaged: 2026-01-26 11:15:34 UTC; koehler
 Author: David Köhler [aut, cre] (ORCID:
     <https://orcid.org/0009-0006-0027-4046>)
 Maintainer: David Köhler <koehler@imbie.uni-bonn.de>
 Repository: CRAN
-Date/Publication: 2025-11-11 09:50:18 UTC
+Date/Publication: 2026-01-26 11:50:02 UTC
