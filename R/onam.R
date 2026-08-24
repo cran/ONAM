@@ -13,7 +13,7 @@
 #' `NULL`(default), the outcome has to be present in `data`.
 #' @param prediction_function Prediction function to be used to generate the
 #' outcome. Only used if `model` is specified. If `NULL`(default), S3-method
-#' based on the `model`argument is used.
+#' based on the `model` argument is used.
 #' @param model_data Data used for generating predictions of `model`. Necessary
 #' for some models that require specific data formats, i.e. xgboost.
 #' If `NULL`(default), `data` is used. Only used if `model` is specified.
@@ -24,12 +24,16 @@
 #' sigmoid activation in the last layer is fitted.
 #' @param epochs Number of epochs to train the model. See
 #' \code{\link[keras3]{fit}} for details.
+#' @param learning_rate Learning rate for model fitting. See
+#' \code{\link[keras3]{compile}} for details.
 #' @param n_ensemble Number of orthogonal neural additive model ensembles
 #' @param callback Callback to be called during training. See
 #' \code{\link[keras3]{fit}} for details.
+#' @param seed Random seed used by R, python, numpy, and backend framework.
+#' See \code{\link[keras3]{set_random_seed}} for details.
 #' @param progresstext Show model fitting progress. If `TRUE`, shows current
 #' number of ensemble being fitted
-#' @param verbose Verbose argument for internal model fitting. used for
+#' @param verbose Verbose argument for internal model fitting. Used for
 #' debugging. See \code{\link[keras3]{fit}} for
 #' details.
 #' @importFrom keras3 fit
@@ -62,6 +66,8 @@
 #' mod <- onam(model_formula, list_of_deep_models,
 #'             data_train, n_ensemble = 1, epochs = 10)
 #' summary(mod)
+#' @details For more details see
+#' Koehler et al. (2025) <doi:10.1038/s44387-025-00033-7>.
 #' @export onam
 onam <- function(formula,
                  list_of_deep_models,
@@ -73,14 +79,20 @@ onam <- function(formula,
                  target = "continuous",
                  n_ensemble = 10,
                  epochs = 500,
+                 learning_rate = 0.001,
                  callback = NULL,
+                 seed = NULL,
                  progresstext = FALSE,
                  verbose = 0) {
-  if(!require_keras()) {
+  if (!require_keras()) {
     invisible(return(NULL))
   }
   inputs <- as.list(environment())
   check_inputs_onam(inputs)
+  if (!is.null(seed))
+  {
+    keras3::set_random_seed(seed)
+  }
   feature_names <- colnames(data)
   model_info <-
     get_theta(formula,
@@ -88,8 +100,7 @@ onam <- function(formula,
               feature_names,
               categorical_features,
               target)
-  cat_counts <- get_category_counts(categorical_features,
-                                    data)
+  cat_counts <- get_category_counts(categorical_features, data)
   y <-
     get_output(model,
                prediction_function,
@@ -106,11 +117,14 @@ onam <- function(formula,
       show_progress(i, n_ensemble)
     }
     model_object <-
-      create_model(model_info,
-                   list_of_deep_models,
-                   categorical_features,
-                   cat_counts,
-                   target)
+      create_model(
+        model_info,
+        list_of_deep_models,
+        categorical_features,
+        cat_counts,
+        target,
+        learning_rate
+      )
     model_whole <- model_object$model
     model_list <- model_object$model_list
     #Fit model####
@@ -133,8 +147,7 @@ onam <- function(formula,
     ensemble = ensemble,
     model_info = model_info,
     data = data,
-    categorical_features = categorical_features,
-    input = model_whole$input
+    categorical_features = categorical_features
   )
   data_model_eval <-
     evaluate_onam_pre(model_list_pho)
@@ -172,18 +185,26 @@ onam <- function(formula,
 #' @export
 summary.onam <- function(object, ...) {
   var_decomp <- decompose(object)$var_decomp
-  convergence_metric <-
-    if (object$model_info$target == "continuous") {
-      stats::cor(object$predictions,
-                 object$y)
-    } else {
-      pROC::auc(object$y,
-                object$predictions)
-      # stats::cor(object$predictions,
-      #            object$y, method = "spearman")
+
+  if (object$model_info$target == "continuous") {
+    convergence_metric <- stats::cor(object$predictions, object$y)
+    conv_met_attr <- "cor"
+  } else {
+    if (is.numeric(object$y) && !is.integer(object$y))
+    {
+      convergence_metric <- stats::cor(object$predictions, object$y)
+      conv_met_attr <- "cor_p"
+    } else
+    {
+      convergence_metric <- pROC::auc(object$y, object$predictions)
+      conv_met_attr <- "auc"
     }
+    # stats::cor(object$predictions,
+    #            object$y, method = "spearman")
+  }
   res <- list(
     call = object$call,
+    formula = object$model_info$model_formula,
     n_ensemble = length(object$ensemble),
     conv_metric = convergence_metric,
     i_1 = var_decomp["1"],
@@ -192,6 +213,7 @@ summary.onam <- function(object, ...) {
   )
   class(res) <- "summary.onam"
   attr(res, "target") <- object$model_info$target
+  attr(res, "conv_met") <- conv_met_attr
   res
 }
 
@@ -201,26 +223,22 @@ summary.onam <- function(object, ...) {
 print.summary.onam <- function(x, ...) {
   cat("\nCall:\n")
   print(x$call)
-  # cat("\nInputs:")
-  # input_string_1 <- as.character(x$input[[1]])
-  # if (input_string_1 == "<pointer: 0x0>") {
-  #   cat(
-  #     "\nModel fitted in previous R session; Input information only available in
-  #     session in which model was built.\n")
-  # } else {
-  #   lapply(x$input, function(input) cat("\n", as.character(input)))
-  # }
-  if (attr(x, "target") == "continuous") {
-    cat("\nCorrelation of model prediction with outcome variable: ",
-        round(x$conv_metric, 4),
-        sep = "")
-  } else {
-    cat("\nPrediction AUC: ",
-        round(x$conv_metric, 4),
-        sep = "")
-    # cat("\nCorrelation of onam probabilities with original model predicted probabilities: ",
-    #     round(x$conv_metric, 4),
-    #     sep = "")
+  cat("\nFormula:\n")
+  print(x$formula)
+  if (attr(x, "conv_met") == "cor") {
+    cat(
+      "\nCorrelation of model prediction with outcome variable: ",
+      round(x$conv_metric, 4),
+      sep = ""
+    )
+  } else if (attr(x, "conv_met") == "cor_p") {
+    cat(
+      "\nCorrelation of onam probabilities with original model predicted probabilities: ",
+      round(x$conv_metric, 4),
+      sep = ""
+    )
+  } else  if (attr(x, "conv_met") == "auc") {
+    cat("\nPrediction AUC: ", round(x$conv_metric, 4), sep = "")
   }
   cat("\nNumber of ensemble members: ", x$n_ensemble)
   cat("\nI_1: ",

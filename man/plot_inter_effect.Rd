@@ -9,8 +9,10 @@ plot_inter_effect(
   feature1,
   feature2,
   interpolate = FALSE,
+  labs = NULL,
   custom_colors = "spectral",
-  n_interpolate = 200
+  n_interpolate = 200,
+  include_main = FALSE
 )
 }
 \arguments{
@@ -22,11 +24,18 @@ model evaluation outcome as returned from \link{predict.onam}}
 \item{interpolate}{If TRUE, values will be interpolated for a smooth plot.
 If FALSE (default), only observations in the data will be plotted.}
 
+\item{labs}{An optional named vector that can contain axis labels and the
+name of the effect. Expected vector names are 'xlab', 'ylab' and 'effect'.}
+
 \item{custom_colors}{color palette object for the interaction plot. Default
 is "spectral", returning a color palette based on the spectral theme.}
 
 \item{n_interpolate}{number of values per coordinate axis to interpolate.
 Ignored if 'interpolate = FALSE'.}
+
+\item{include_main}{If TRUE, main effects for features feature1 and feature2
+will be added to the interaction term to give combined effect of main and
+interaction effects. Default is FALSE.}
 }
 \value{
 Returns a 'ggplot2' object of the specified effect interaction

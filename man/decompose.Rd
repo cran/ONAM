@@ -11,8 +11,7 @@ decompose(object, data = NULL)
 model evaluation outcome as returned from \link{predict.onam}}
 
 \item{data}{Data for which the model is to be evaluated. If \code{NULL}
-(DEFAULT), the data from model fitting is used.
-with which \code{model} was fitted.}
+(DEFAULT), the data from model fitting is used.}
 }
 \value{
 Returns a named vector of percentage of variance explained by each
