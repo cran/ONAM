@@ -24,15 +24,7 @@ utils::globalVariables(c("x", "y", "prediction", "x1", "x2", "y1", "y2"))
 #' # Define model
 #' model_formula <- y ~ mod1(x1) + mod1(x2) +
 #'   mod1(x1, x2)
-#' mod1 <- function(inputs) {
-#'   outputs <- inputs %>%
-#'     layer_dense(units = 16, activation = "relu") %>%
-#'     layer_dense(units = 8, activation = "linear",
-#'                 use_bias = TRUE) %>%
-#'     layer_dense(units = 1, activation = "linear",
-#'                 use_bias = TRUE)
-#'   keras_model(inputs, outputs)
-#' }
+#' mod1 <-  build_dnn(units = c(16, 8, 1))
 #' list_of_deep_models <- list(mod1 = mod1)
 #' # Fit model
 #' mod <- onam(model_formula, list_of_deep_models,
@@ -98,15 +90,7 @@ plot_main_effect <-
 #' # Define model
 #' model_formula <- y ~ mod1(x1) + mod1(x2) +
 #'   mod1(x1, x2)
-#' mod1 <- function(inputs) {
-#'   outputs <- inputs %>%
-#'     layer_dense(units = 16, activation = "relu") %>%
-#'     layer_dense(units = 8, activation = "linear",
-#'                 use_bias = TRUE) %>%
-#'     layer_dense(units = 1, activation = "linear",
-#'                 use_bias = TRUE)
-#'   keras_model(inputs, outputs)
-#' }
+#' mod1 <-  build_dnn(units = c(16, 8, 1))
 #' list_of_deep_models <- list(mod1 = mod1)
 #' # Fit model
 #' mod <- onam(model_formula, list_of_deep_models,
@@ -256,13 +240,13 @@ plot_inter_effect <- function(object,
         ggplot2::ylab(effect_val)
       if (feature1 %in% object$model_info$categorical_features) {
         aes_gradient <- ggplot2::scale_color_discrete(name = feature1)
-        data_plot$x <- as.factor(data_plot$x)
+        data_plot$x <- factor(data_plot$x, levels = order_levels(data_plot$x))
         aes_param <- ggplot2::aes(x = y,
                                   y = prediction,
                                   color = x)
       } else {
         aes_gradient <- ggplot2::scale_color_discrete(name = feature2)
-        data_plot$y <- as.factor(data_plot$y)
+        data_plot$y <- factor(data_plot$y, levels = order_levels(data_plot$y))
         tmp_xlab <- ggplot2::xlab(feature1)
         aes_param <- ggplot2::aes(x = x,
                                   y = prediction,
@@ -298,19 +282,20 @@ eff_label_helper <- function(target) {
 }
 plot_main_categorical <-
   function(data_plot, reference_level = NULL) {
-    x_uq <- unique(data_plot$x)
+    x_uq <- order_levels(data_plot$x)
     first_x <-
       sapply(x_uq, function(x_val)
         min(which(data_plot$x == x_val)))
     y_uq <- data_plot$y[first_x]
     data_plot_categ <-
-      data.frame(x = x_uq, y = y_uq)
+      data.frame(x = factor(as.character(x_uq), levels = as.character(x_uq)),
+                 y = y_uq)
     if (!is.null(reference_level))
     {
       x_ref_idx <- which(data_plot_categ$x == reference_level)
       data_plot_categ$y <- data_plot_categ$y -
         data_plot_categ$y[x_ref_idx]
-      data_plot_categ$x[x_ref_idx] <-
+      levels(data_plot_categ$x)[x_ref_idx] <-
         paste0(reference_level, " (Reference)")
     }
     ggplot2::ggplot(data_plot_categ, ggplot2::aes(x = x, y = y)) +
@@ -318,7 +303,7 @@ plot_main_categorical <-
       ggplot2::geom_text(ggplot2::aes(
         y = 0,
         label = x,
-        vjust = 0.5 + 0.75 * sign(y)
+        vjust = ifelse(y != 0, 0.5 + 0.75 * sign(y), -0.25)
       )) +
       ggplot2::theme(
         axis.text.x = ggplot2::element_blank(),

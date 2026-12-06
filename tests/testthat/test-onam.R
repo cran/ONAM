@@ -14,9 +14,9 @@ test_that("ONAM works", {
     mod1(x1, x2) + mod1(x1, x2, x3)
   mod1 <- function(inputs) {
     outputs <- inputs %>%
-      layer_dense(units = 16, activation = "relu") %>%
+      layer_dense(units = 16, activation = "gelu") %>%
       layer_dense(units = 8,
-                  activation = "linear",
+                  activation = "gelu",
                   use_bias = TRUE) %>%
       layer_dense(units = 1,
                   activation = "linear",
@@ -38,6 +38,85 @@ test_that("ONAM works", {
     regexp = NA
   )
 })
+test_that("ONAM independent_columns attribute works", {
+  skip_if_no_conda_env()
+  n <- 100
+  x1 <- runif(n, -2, 2)
+  x2 <- runif(n, -2, 2)
+  x3 <- runif(n, -2, 2)
+  y <- sin(x1) + x2 + x1 * x2
+  data_train <- cbind(x1, x2, x3, y)
+  f1 <- y ~ mod1(x1) + mod1(x2) + mod1(x3) + mod1(x1, x2) + mod1(.)
+  mod1 <- function(inputs) {
+    outputs <- inputs %>%
+      layer_dense(units = 16, activation = "gelu") %>%
+      layer_dense(units = 8,
+                  activation = "linear",
+                  use_bias = TRUE) %>%
+      layer_dense(units = 1,
+                  activation = "linear",
+                  use_bias = TRUE)
+    keras_model(inputs, outputs)
+  }
+  list_of_deep_models <- list(mod1 = mod1)
+  n_ensemble <- 2
+  mod <- onam(
+    f1,
+    list_of_deep_models,
+    data_train,
+    n_ensemble = n_ensemble,
+    epochs = 5,
+    progresstext = FALSE,
+    verbose = 0
+  )
+  ic <- attr(mod, "independent_columns")
+  expect_false(is.null(ic))
+  expect_length(ic$members, n_ensemble)
+  effect_names <- names(ic$members[[1]])
+  expect_true(all(c("x1", "x2", "x3", "x1_x2", "Interaction 3") %in% effect_names))
+  expect_true(all(sapply(ic$members, function(m) is.na(m[["Interaction 3"]]))))
+  expect_true(all(sapply(ic$members, function(m) {
+    counts <- m[c("x1", "x2", "x3")]
+    all(counts >= 0) && all(counts <= 8)
+  })))
+  expect_identical(names(ic$ensemble), effect_names)
+  expect_true(is.na(ic$ensemble[["Interaction 3"]]))
+  expect_true(all(ic$ensemble[c("x1", "x2", "x3")] %in% c(0, 1)))
+  expect_false("independent_columns" %in% names(mod$ensemble[[1]]))
+})
+test_that("ONAM parallel ensemble fitting works", {
+  skip_if_no_conda_env()
+  n <- 100
+  x1 <- runif(n, -2, 2)
+  x2 <- runif(n, -2, 2)
+  x3 <- runif(n, -2, 2)
+  y <- sin(x1) + x2 + x1 * x2
+  data_train <- cbind(x1, x2, x3, y)
+  f1 <- y ~ mod1(x1) + mod1(x2) + mod1(x3) + mod1(x1, x2) + mod1(.)
+  mod1 <- build_dnn(c(16,8,1))
+  list_of_deep_models <- list(mod1 = mod1)
+  n_ensemble <- 3
+  expect_error(
+    mod <- onam(
+      f1,
+      list_of_deep_models,
+      data_train,
+      n_ensemble = n_ensemble,
+      n_cores = 2,
+      epochs = 10,
+      progresstext = FALSE,
+      verbose = 0
+    ),
+    regexp = NA
+  )
+  expect_length(mod$ensemble, n_ensemble)
+  expect_length(attr(mod, "computation_time")$training, n_ensemble)
+  expect_length(attr(mod, "independent_columns")$members, n_ensemble)
+  newdat <- cbind(x1 = runif(20, -2, 2),
+                  x2 = runif(20, -2, 2),
+                  x3 = runif(20, -2, 2))
+  expect_error(predict(mod, newdat), regexp = NA)
+})
 test_that("ONAM predict works", {
   skip_if_no_conda_env()
   n <- 100
@@ -51,10 +130,10 @@ test_that("ONAM predict works", {
   data_train <- cbind(x1, x2, x3, x4, y)
   # Define model
   f1 <- y ~ mod1(x1) + mod1(x2) + mod1(x3) +
-    mod1(x1, x2) + mod1(x1, x2, x3)
+    mod1(x1, x2) + mod1(x1, x2, x3) + mod1(.)
   mod1 <- function(inputs) {
     outputs <- inputs %>%
-      layer_dense(units = 16, activation = "relu") %>%
+      layer_dense(units = 16, activation = "gelu") %>%
       layer_dense(units = 8,
                   activation = "linear",
                   use_bias = TRUE) %>%
@@ -97,7 +176,7 @@ test_that("ONAM works with model", {
   f2 <- outcome ~ mod1(x1) + mod1(.)
   mod1 <- function(inputs) {
     outputs <- inputs %>%
-      layer_dense(units = 16, activation = "relu") %>%
+      layer_dense(units = 16, activation = "gelu") %>%
       layer_dense(units = 8,
                   activation = "linear",
                   use_bias = TRUE) %>%
@@ -122,7 +201,7 @@ test_that("ONAM works with model", {
     ),
     regexp = NA
   )
-  expect_warning(
+  expect_error(
     onam(
       f2,
       list_of_deep_models,
@@ -153,7 +232,7 @@ test_that("Binary Outcome Works", {
     mod1(x1, x2) + mod1(.)
   mod1 <- function(inputs) {
     outputs <- inputs %>%
-      layer_dense(units = 16, activation = "relu") %>%
+      layer_dense(units = 16, activation = "gelu") %>%
       layer_dense(units = 8,
                   activation = "linear",
                   use_bias = TRUE) %>%

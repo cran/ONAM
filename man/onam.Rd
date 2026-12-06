@@ -13,7 +13,10 @@ onam(
   model_data = NULL,
   categorical_features = NULL,
   target = "continuous",
+  scale_inputs = TRUE,
+  scale_outputs = TRUE,
   n_ensemble = 10,
+  n_cores = 1,
   epochs = 500,
   learning_rate = 0.001,
   callback = NULL,
@@ -26,7 +29,9 @@ onam(
 \item{formula}{Formula for model fitting. Specify deep parts with the same
 name as \code{list_of_deep_models}.}
 
-\item{list_of_deep_models}{List of named models used in \code{model_formula}.}
+\item{list_of_deep_models}{List of named models used in \code{model_formula}.
+Simple fully connected model architectures can be created using
+\code{\link{build_dnn}}.}
 
 \item{data}{Data to be fitted}
 
@@ -49,7 +54,23 @@ If \code{NULL}(default), \code{data} is used. Only used if \code{model} is speci
 a continuous outcome is fitted. For "binary", a binary classification with
 sigmoid activation in the last layer is fitted.}
 
+\item{scale_inputs}{If \code{TRUE}(default), continuous (non-categorical)
+features are standardized (zero mean, unit variance) before training,
+since network training is sensitive to input scale. Scaling is reversible
+and only affects the internal representation used for fitting/prediction;
+\code{object$data}, predictions, and plots are always on the original scale.}
+
+\item{scale_outputs}{If \code{TRUE}(default) and \code{target = "continuous"}, the
+outcome is standardized (zero mean, unit variance) before training.
+Predictions and feature effects are transformed back to the original
+outcome scale afterwards. Ignored for \code{target = "binary"}.}
+
 \item{n_ensemble}{Number of orthogonal neural additive model ensembles}
+
+\item{n_cores}{Number of parallel worker processes used to fit ensemble
+members. If \code{1}(default), ensemble members are fitted sequentially. If
+greater than \code{1}, up to \code{n_cores} ensemble members are fitted concurrently
+in separate worker processes (via \code{\link[parallel]{makeCluster}}).}
 
 \item{epochs}{Number of epochs to train the model. See
 \code{\link[keras3]{fit}} for details.}
@@ -61,7 +82,9 @@ sigmoid activation in the last layer is fitted.}
 \code{\link[keras3]{fit}} for details.}
 
 \item{seed}{Random seed used by R, python, numpy, and backend framework.
-See \code{\link[keras3]{set_random_seed}} for details.}
+Each ensemble member \code{i} uses \code{seed + i} (via
+\code{\link[keras3]{set_random_seed}}) to ensure reproducibility regardless of
+sequential or parallel fitting of ensemble members.}
 
 \item{progresstext}{Show model fitting progress. If \code{TRUE}, shows current
 number of ensemble being fitted}
@@ -98,7 +121,7 @@ model_formula <- y ~ mod1(x1) + mod1(x2) +
   mod1(x1, x2)
 mod1 <- function(inputs) {
   outputs <- inputs \%>\%
-    layer_dense(units = 16, activation = "relu") \%>\%
+    layer_dense(units = 16, activation = "gelu") \%>\%
  layer_dense(units = 8, activation = "linear",
              use_bias = TRUE) \%>\%
  layer_dense(units = 1, activation = "linear",

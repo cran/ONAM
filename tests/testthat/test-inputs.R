@@ -20,7 +20,7 @@ test_that("Input checks work", {
     mod1(x1, x2)
   mod1 <- function(inputs) {
     outputs <- inputs %>%
-      layer_dense(units = 16, activation = "relu") %>%
+      layer_dense(units = 16, activation = "gelu") %>%
       layer_dense(units = 8,
                   activation = "linear",
                   use_bias = TRUE) %>%
@@ -109,5 +109,31 @@ test_that("Input checks work", {
   expect_warning(
     plot_main_effect(mod, "x1", "1"),
     "Reference level given, but x1 is not modeled as categorical."
+  )
+  expect_error(
+    onam(
+      f1,
+      list_of_deep_models,
+      data_train,
+      n_ensemble = 1,
+      n_cores = 0,
+      epochs = 10,
+      progresstext = FALSE,
+      verbose = 0
+    ),
+    regexp = "Parameter `n_cores` must be a positive integer."
+  )
+  expect_error(
+    onam(
+      f1,
+      list_of_deep_models,
+      data_train,
+      n_ensemble = 1,
+      n_cores = 1.5,
+      epochs = 10,
+      progresstext = FALSE,
+      verbose = 0
+    ),
+    regexp = "Parameter `n_cores` must be a positive integer."
   )
 })

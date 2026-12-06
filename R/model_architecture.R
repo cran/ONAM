@@ -1,16 +1,16 @@
 #' Build a stacked dense (DNN) model constructor
 #'
-#' Returns a *function* `function(inputs) {...}` — not a model itself —
-#' that builds a feed-forward stack of `layer_dense()` calls on top of
-#' whatever `inputs` tensor it is later called with, and returns the
-#' resulting `keras3::keras_model()`.
+#' Returns a *function* `function(inputs) {...}` that builds a feed-forward
+#' stack of `layer_dense()` calls on top of the `inputs` tensor it is
+#' later called with, and returns the resulting `keras3::keras_model()`.
 #'
 #' Layers can be specified either as a simple vector of unit counts, or
 #' as a data frame / tibble giving full per-layer control over
 #' activation, use_bias, initializers, regularizers, layer name, etc.
 #'
 #' @param units Optional integer vector of layer sizes. Ignored if
-#'   `layer_df` is supplied. Every layer gets `activation = "relu"` and
+#'   `layer_df` is supplied. Every layer uses `default_activation` as
+#'   activation function, with `activation = "gelu"` as the default.
 #'   `use_bias = TRUE`.
 #' @param layer_df Optional data frame / tibble with one row per layer.
 #'   Must contain a `units` column. May also contain any of:
@@ -32,21 +32,21 @@
 #'   \preformatted{
 #'   tibble::tibble(
 #'     units = c(64, 32, 1),
-#'     activation = c("relu", "relu", "linear"),
+#'     activation = c("gelu", "gelu", "linear"),
 #'     kernel_regularizer = list(keras3::regularizer_l2(0.001), NULL, NULL)
 #'   )
 #'   }
 #' @param default_activation Activation function to be used if not otherwise
 #' specified in `layer_df`.
 #'
-#' @return A function of a single argument `inputs` (a keras input
-#'   tensor) that returns a `keras3::keras_model()`.
+#' @return A function of a single argument `inputs` (a keras input tensor)
+#'   that returns a `keras3::keras_model()`.
 #'
 #' @examplesIf reticulate::py_module_available(tensorflow)
 #' mod_units <- build_dnn(units = c(16, 8, 1))
 #' mod_df <- build_dnn(layer_df = data.frame(
 #'   units = c(32, 16, 8, 1),
-#'   activation = c("relu", "relu", "relu", "linear"),
+#'   activation = c("gelu", "gelu", "gelu", "linear"),
 #'   use_bias = c(FALSE, FALSE, FALSE, TRUE)
 #' ))
 #' @export
@@ -61,7 +61,7 @@ build_dnn <- function(units = NULL,
   }
   if (is.null(default_activation))
   {
-    default_activation <- "relu"
+    default_activation <- "gelu"
   }
   # --- Mode 1: plain units vector --------------------------------------
   if (!is.null(units)) {
@@ -126,7 +126,7 @@ build_dnn <- function(units = NULL,
       v[i]
   }
 
-  # --- return the model constructor -------------------------------------
+  # --- return model constructor -------------------------------------
   function(inputs) {
     outputs <- inputs
     for (i in seq_len(n)) {
@@ -144,6 +144,8 @@ build_dnn <- function(units = NULL,
           args[[col]] <- val
         }
       }
+
+      args$dtype <- "float64"
 
       nm <- get_val(layer_df, "name", i)
       if (!is.null(nm) && !is.na(nm))

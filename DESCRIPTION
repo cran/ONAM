@@ -2,7 +2,7 @@ Type: Package
 Package: ONAM
 Title: Fitting Interpretable Neural Additive Models Using
         Orthogonalization
-Version: 1.1.0
+Version: 1.2.0
 Authors@R: 
     person("David", "Köhler", , "koehler@imbie.uni-bonn.de", role = c("aut", "cre"),
            comment = c(ORCID = "0009-0006-0027-4046"))
@@ -16,15 +16,15 @@ Description: An algorithm for fitting interpretable additive neural
 License: MIT + file LICENSE
 BugReports: https://github.com/Koehlibert/ONAM_R/issues
 Depends: keras3, reticulate
-Imports: dplyr, scales, rlang, ggplot2, pROC
+Imports: dplyr, scales, rlang, ggplot2, parallel, pROC
 Suggests: akima, RColorBrewer, testthat (>= 3.0.0)
 Encoding: UTF-8
 Config/testthat/edition: 3
 NeedsCompilation: no
 Config/roxygen2/version: 8.0.0
-Packaged: 2026-08-24 08:26:46 UTC; koehler
+Packaged: 2026-12-06 10:53:10 UTC; koehler
 Author: David Köhler [aut, cre] (ORCID:
     <https://orcid.org/0009-0006-0027-4046>)
 Maintainer: David Köhler <koehler@imbie.uni-bonn.de>
 Repository: CRAN
-Date/Publication: 2026-08-24 09:20:15 UTC
+Date/Publication: 2026-12-06 11:50:02 UTC

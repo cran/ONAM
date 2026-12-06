@@ -11,10 +11,10 @@ test_that("Orthogonalization works", {
   data_train <- cbind(x1, x2, x3, x4, y)
   # Define model
   f1 <- y ~ mod1(x1) + mod1(x2) + mod1(x3) +
-    mod1(x1, x2) + mod1(x1, x2, x3)
+    mod1(x1, x2) + mod1(.)
   mod1 <- function(inputs) {
     outputs <- inputs %>%
-      layer_dense(units = 16, activation = "relu") %>%
+      layer_dense(units = 16, activation = "gelu") %>%
       layer_dense(units = 8,
                   activation = "linear",
                   use_bias = TRUE) %>%
@@ -35,8 +35,9 @@ test_that("Orthogonalization works", {
     verbose = 0
   )
   eff_mat <- mod$feature_effects
-  #Mean Centering works
-  expect_all_equal(colMeans(eff_mat[, 2:ncol(eff_mat)]), 0)
+  #Mean Centering works: every effect is centered, intercept carries the mean
+  non_intercept <- setdiff(colnames(eff_mat), "Intercept")
+  expect_all_equal(colMeans(eff_mat[, non_intercept]), 0)
   #Effects are orthogonal
   var_mat <- var(eff_mat)
   expect_all_equal(c(var_mat[-1, 1], var_mat[3:nrow(var_mat), 2]), 0)
@@ -53,7 +54,7 @@ test_that("Seed works", {
   f1 <- y ~ mod1(x1) + mod1(x2) + mod1(.)
   mod1 <- function(inputs) {
     outputs <- inputs %>%
-      layer_dense(units = 16, activation = "relu") %>%
+      layer_dense(units = 16, activation = "gelu") %>%
       layer_dense(units = 8,
                   activation = "linear",
                   use_bias = TRUE) %>%
@@ -90,6 +91,40 @@ test_that("Seed works", {
   )
   expect_equal(mod2$feature_effects[, "x1"], tmp_eff)
 })
+test_that("Seed gives identical ensembles regardless of n_cores", {
+  skip_if_no_conda_env()
+  n <- 100
+  x1 <- runif(n, -2, 2)
+  x2 <- runif(n, -2, 2)
+  y <- 2 * x1 - 2 * x2
+  data_train <- cbind(x1, x2, y)
+  f1 <- y ~ mod1(x1) + mod1(x2) + mod1(.)
+  mod1 <- build_dnn(c(16, 8, 1))
+  list_of_deep_models <- list(mod1 = mod1)
+  mod_seq <- onam(
+    f1,
+    list_of_deep_models,
+    data_train,
+    n_ensemble = 3,
+    n_cores = 1,
+    epochs = 5,
+    progresstext = FALSE,
+    seed = 1,
+    verbose = 0
+  )
+  mod_par <- onam(
+    f1,
+    list_of_deep_models,
+    data_train,
+    n_ensemble = 3,
+    n_cores = 2,
+    epochs = 5,
+    progresstext = FALSE,
+    seed = 1,
+    verbose = 0
+  )
+  expect_equal(mod_par$feature_effects, mod_seq$feature_effects)
+})
 extract_dense_specs <- function(model) {
   dense_layers <- Filter(
     function(l) grepl("Dense", class(l)[1], ignore.case = TRUE),
@@ -110,10 +145,10 @@ test_that("build_dnn works", {
   mod1 <- function(inputs) {
     outputs <- inputs %>%
       layer_dense(units = 16,
-                  activation = "relu",
+                  activation = "gelu",
                   use_bias = TRUE) %>%
       layer_dense(units = 8,
-                  activation = "relu",
+                  activation = "gelu",
                   use_bias = TRUE) %>%
       layer_dense(units = 1,
                   activation = "linear",
@@ -136,13 +171,13 @@ test_that("build_dnn works", {
   mod3 <- function(inputs) {
     outputs <- inputs %>%
       layer_dense(units = 32,
-                  activation = "relu",
+                  activation = "gelu",
                   use_bias = FALSE) %>%
       layer_dense(units = 16,
-                  activation = "relu",
+                  activation = "gelu",
                   use_bias = FALSE) %>%
       layer_dense(units = 8,
-                  activation = "relu",
+                  activation = "gelu",
                   use_bias = FALSE) %>%
       layer_dense(units = 1,
                   activation = "linear",
@@ -152,7 +187,7 @@ test_that("build_dnn works", {
   built_mod3 <- mod3(inputs)
   mod4 <- build_dnn(layer_df = data.frame(
     units = c(32, 16, 8, 1),
-    activation = c("relu", "relu", "relu", "linear"),
+    activation = c("gelu", "gelu", "gelu", "linear"),
     use_bias = c(FALSE, FALSE, FALSE, TRUE)
   ))
   built_mod4 <- mod4(inputs)

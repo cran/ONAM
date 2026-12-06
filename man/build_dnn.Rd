@@ -8,7 +8,8 @@ build_dnn(units = NULL, layer_df = NULL, default_activation = NULL)
 }
 \arguments{
 \item{units}{Optional integer vector of layer sizes. Ignored if
-\code{layer_df} is supplied. Every layer gets \code{activation = "relu"} and
+\code{layer_df} is supplied. Every layer uses \code{default_activation} as
+activation function, with \code{activation = "gelu"} as the default.
 \code{use_bias = TRUE}.}
 
 \item{layer_df}{Optional data frame / tibble with one row per layer.
@@ -31,7 +32,7 @@ so each row can carry a different object or NULL, e.g.:
 \preformatted{
 tibble::tibble(
   units = c(64, 32, 1),
-  activation = c("relu", "relu", "linear"),
+  activation = c("gelu", "gelu", "linear"),
   kernel_regularizer = list(keras3::regularizer_l2(0.001), NULL, NULL)
 )
 }}
@@ -40,14 +41,13 @@ tibble::tibble(
 specified in \code{layer_df}.}
 }
 \value{
-A function of a single argument \code{inputs} (a keras input
-tensor) that returns a \code{keras3::keras_model()}.
+A function of a single argument \code{inputs} (a keras input tensor)
+that returns a \code{keras3::keras_model()}.
 }
 \description{
-Returns a \emph{function} \code{function(inputs) {...}} — not a model itself —
-that builds a feed-forward stack of \code{layer_dense()} calls on top of
-whatever \code{inputs} tensor it is later called with, and returns the
-resulting \code{keras3::keras_model()}.
+Returns a \emph{function} \code{function(inputs) {...}} that builds a feed-forward
+stack of \code{layer_dense()} calls on top of the \code{inputs} tensor it is
+later called with, and returns the resulting \code{keras3::keras_model()}.
 }
 \details{
 Layers can be specified either as a simple vector of unit counts, or
@@ -59,7 +59,7 @@ activation, use_bias, initializers, regularizers, layer name, etc.
 mod_units <- build_dnn(units = c(16, 8, 1))
 mod_df <- build_dnn(layer_df = data.frame(
   units = c(32, 16, 8, 1),
-  activation = c("relu", "relu", "relu", "linear"),
+  activation = c("gelu", "gelu", "gelu", "linear"),
   use_bias = c(FALSE, FALSE, FALSE, TRUE)
 ))
 \dontshow{\}) # examplesIf}
